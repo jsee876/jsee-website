@@ -23,19 +23,373 @@ function MemberProfileModal({ member, onClose }) {
 function AdminLogin({ onBack }) {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [status, setStatus] = useState("");
   async function submit(event) { event.preventDefault(); setStatus("Signing in..."); const { error } = await supabase.auth.signInWithPassword({ email, password }); if (error) setStatus(error.message); else setStatus(""); }
-  return <div className="min-h-screen bg-slate-50 px-6 py-8"><div className="mx-auto max-w-md rounded-3xl bg-white p-8 shadow-xl"><button onClick={onBack} className="mb-6 rounded-xl bg-slate-100 px-4 py-2 text-slate-700">Back to Site</button><h1 className="text-3xl font-bold text-green-950">Admin Login</h1><p className="mt-2 text-slate-600">Sign in with the admin email and password you created in Supabase.</p><form onSubmit={submit} className="mt-6 space-y-4"><div><label className="mb-1 block text-sm font-semibold text-slate-600">Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2" required /></div><div><label className="mb-1 block text-sm font-semibold text-slate-600">Password</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2" required /></div><button className="w-full rounded-xl bg-green-800 px-6 py-3 font-semibold text-white hover:bg-green-900">Login</button>{status && <p className="text-sm font-semibold text-red-700">{status}</p>}</form></div></div>;
+  return <div className="min-h-screen bg-slate-50 px-6 py-8"><div className="mx-auto max-w-md rounded-3xl bg-white p-8 shadow-xl"><button onClick={onBack} className="mb-6 rounded-xl bg-slate-100 px-4 py-2 text-slate-700">Back to Site</button><h1 className="text-3xl font-bold text-green-950">Admin Login</h1><p className="mt-2 text-slate-600">Sign in with the admin email and password.</p><form onSubmit={submit} className="mt-6 space-y-4"><div><label className="mb-1 block text-sm font-semibold text-slate-600">Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2" required /></div><div><label className="mb-1 block text-sm font-semibold text-slate-600">Password</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2" required /></div><button className="w-full rounded-xl bg-green-800 px-6 py-3 font-semibold text-white hover:bg-green-900">Login</button>{status && <p className="text-sm font-semibold text-red-700">{status}</p>}</form></div></div>;
 }
 
 function AdminPage({ members, onRefresh, onBack, onLogout }) {
   const [selectedId, setSelectedId] = useState(members[0]?.id || "");
+  const [isCreating, setIsCreating] = useState(false);
   const selected = members.find((m) => String(m.id) === String(selectedId));
-  const [form, setForm] = useState({}); const [photo, setPhoto] = useState(null); const [status, setStatus] = useState("");
-  useEffect(() => { if (selected) { setForm(selected); setPhoto(null); setStatus(""); } }, [selectedId, selected?.id]);
-  async function uploadPhoto(memberId) { if (!photo) return form.photo_path || ""; const extension = photo.name.split(".").pop() || "jpg"; const path = `${memberId}/${Date.now()}.${extension}`; const { error } = await supabase.storage.from("member-photos").upload(path, photo, { upsert: true }); if (error) throw error; return path; }
-  async function saveMember(event) { event.preventDefault(); if (!selected) return; setStatus("Saving..."); try { const photoPath = await uploadPhoto(selected.id); const { error } = await supabase.from("members").update({ name: form.name || "Unnamed Member", title: form.title || "", parish: form.parish || "", specialty: form.specialty || "", organization: form.organization || "", email: form.email || "", phone: form.phone || "", certification: form.certification || "", cert_id: form.cert_id || "", certified_date: form.certified_date || null, cem_since: form.cem_since || null, bio: form.bio || "", photo_path: photoPath, display_order: Number(form.display_order || 999) }).eq("id", selected.id); if (error) throw error; await onRefresh(); setStatus("Saved."); } catch (error) { setStatus(error.message); } }
-  async function addMember() { setStatus("Adding member..."); try { const { data, error } = await supabase.from("members").insert(emptyMember).select().single(); if (error) throw error; await onRefresh(); setSelectedId(data.id); setStatus("New member added."); } catch (error) { setStatus(error.message); } }
-  async function deleteSelectedMember() { if (!selected || !window.confirm(`Remove ${selected.name}? This cannot be undone.`)) return; setStatus("Removing member..."); try { const { error } = await supabase.from("members").delete().eq("id", selected.id); if (error) throw error; if (selected.photo_path) await supabase.storage.from("member-photos").remove([selected.photo_path]); await onRefresh(); const remaining = members.filter((m) => m.id !== selected.id); setSelectedId(remaining[0]?.id || ""); setStatus("Member removed."); } catch (error) { setStatus(error.message); } }
-  return <div className="min-h-screen bg-slate-50 px-6 py-8"><div className="mx-auto max-w-5xl"><div className="mb-6 flex flex-wrap gap-3"><button onClick={onBack} className="rounded-xl bg-green-800 px-4 py-2 text-white">Back to Site</button><button onClick={onLogout} className="rounded-xl bg-slate-700 px-4 py-2 text-white">Logout</button></div><h1 className="text-4xl font-bold text-green-950">Member Admin</h1><p className="mt-2 text-slate-600">Edit member profiles, upload pictures, add members, or remove members.</p><div className="mt-8 grid gap-8 md:grid-cols-[280px_1fr]"><div className="rounded-2xl bg-white p-4 shadow"><button onClick={addMember} className="mb-4 w-full rounded-xl bg-lime-600 px-4 py-2 font-semibold text-white hover:bg-lime-700">Add Member</button><label className="mb-2 block font-semibold">Select Member</label><select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2">{members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>{selected && <><div className="mt-6 flex justify-center"><MemberAvatar member={selected} /></div><button type="button" onClick={deleteSelectedMember} className="mt-6 w-full rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700">Remove Member</button></>}</div>{selected ? <form onSubmit={saveMember} className="rounded-2xl bg-white p-6 shadow"><div className="grid gap-4 md:grid-cols-2">{[["name","Name"],["title","Title"],["parish","Parish"],["specialty","Specialty"],["organization","Organization"],["email","Email"],["phone","Phone"],["certification","Certification"],["cert_id","Certification ID"],["certified_date","Certified Date"],["cem_since","CEM Since"],["display_order","Display Order"]].map(([field,label]) => <div key={field}><label className="mb-1 block text-sm font-semibold text-slate-600">{label}</label><input type={["certified_date","cem_since"].includes(field) ? "date" : "text"} value={form[field] || ""} onChange={(e) => setForm({ ...form, [field]: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2" /></div>)}</div><div className="mt-4"><label className="mb-1 block text-sm font-semibold text-slate-600">Bio</label><textarea rows="5" value={form.bio || ""} onChange={(e) => setForm({ ...form, bio: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2" /></div><div className="mt-4"><label className="mb-1 block text-sm font-semibold text-slate-600">Profile Picture</label><input type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files?.[0] || null)} className="w-full rounded-xl border border-slate-300 px-3 py-2" /></div><button className="mt-6 rounded-xl bg-green-800 px-6 py-3 font-semibold text-white hover:bg-green-900">Save Member</button>{status && <p className="mt-3 text-sm font-semibold text-green-800">{status}</p>}</form> : <div className="rounded-2xl bg-white p-6 shadow"><p>No members found. Click Add Member to create one.</p></div>}</div></div></div>;
+  const [form, setForm] = useState({});
+  const [photo, setPhoto] = useState(null);
+  const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    if (!isCreating && selected) {
+      setForm(selected);
+      setPhoto(null);
+      setStatus("");
+    }
+  }, [selectedId, selected?.id, isCreating]);
+
+  async function uploadPhoto(memberId, existingPhotoPath = "") {
+    if (!photo) return existingPhotoPath || "";
+
+    const extension = photo.name.split(".").pop() || "jpg";
+    const path = `${memberId}/${Date.now()}.${extension}`;
+
+    const { error } = await supabase.storage
+      .from("member-photos")
+      .upload(path, photo, { upsert: true });
+
+    if (error) throw error;
+    return path;
+  }
+
+  function memberPayload(photoPath = "") {
+    return {
+      name: form.name?.trim() || "Unnamed Member",
+      title: form.title?.trim() || "",
+      parish: form.parish?.trim() || "",
+      specialty: form.specialty?.trim() || "",
+      organization: form.organization?.trim() || "",
+      email: form.email?.trim() || "",
+      phone: form.phone?.trim() || "",
+      certification: form.certification?.trim() || "",
+      cert_id: form.cert_id?.trim() || "",
+      certified_date: form.certified_date || null,
+      cem_since: form.cem_since || null,
+      bio: form.bio?.trim() || "",
+      photo_path: photoPath,
+      display_order: Number(form.display_order || 999),
+    };
+  }
+
+  function addMember() {
+    setIsCreating(true);
+    setSelectedId("");
+    setForm({ ...emptyMember });
+    setPhoto(null);
+    setStatus("");
+  }
+
+  async function saveMember(event) {
+    event.preventDefault();
+    setStatus("Saving...");
+
+    try {
+      if (isCreating) {
+        // Create the database row only when Save Member is clicked.
+        // Photo upload happens afterward because Supabase generates the UUID.
+        const { data: created, error: insertError } = await supabase
+          .from("members")
+          .insert(memberPayload(""))
+          .select()
+          .single();
+
+        if (insertError) throw insertError;
+
+        let photoPath = "";
+        try {
+          if (photo) {
+            photoPath = await uploadPhoto(created.id, "");
+
+            const { error: photoUpdateError } = await supabase
+              .from("members")
+              .update({ photo_path: photoPath })
+              .eq("id", created.id);
+
+            if (photoUpdateError) throw photoUpdateError;
+          }
+        } catch (photoError) {
+          // Do not leave a half-created member behind if its photo cannot be saved.
+          if (photoPath) {
+            await supabase.storage.from("member-photos").remove([photoPath]);
+          }
+          await supabase.from("members").delete().eq("id", created.id);
+          throw photoError;
+        }
+
+        await onRefresh();
+        setIsCreating(false);
+        setSelectedId(created.id);
+        setPhoto(null);
+        setStatus("Member added successfully.");
+        return;
+      }
+
+      if (!selected) return;
+
+      const photoPath = await uploadPhoto(selected.id, selected.photo_path);
+
+      const { error } = await supabase
+        .from("members")
+        .update(memberPayload(photoPath))
+        .eq("id", selected.id);
+
+      if (error) throw error;
+
+      await onRefresh();
+      setPhoto(null);
+      setStatus("Saved.");
+    } catch (error) {
+      setStatus(error.message);
+    }
+  }
+
+  function cancelNewMember() {
+    setIsCreating(false);
+    const firstMemberId = members[0]?.id || "";
+    setSelectedId(firstMemberId);
+    setForm(members[0] || {});
+    setPhoto(null);
+    setStatus("");
+  }
+
+  async function deleteSelectedMember() {
+    if (
+      !selected ||
+      !window.confirm(`Remove ${selected.name}? This cannot be undone.`)
+    ) {
+      return;
+    }
+
+    setStatus("Removing member...");
+
+    try {
+      const { error } = await supabase
+        .from("members")
+        .delete()
+        .eq("id", selected.id);
+
+      if (error) throw error;
+
+      if (selected.photo_path) {
+        await supabase.storage
+          .from("member-photos")
+          .remove([selected.photo_path]);
+      }
+
+      const remaining = members.filter((m) => m.id !== selected.id);
+      await onRefresh();
+      setSelectedId(remaining[0]?.id || "");
+      setStatus("Member removed.");
+    } catch (error) {
+      setStatus(error.message);
+    }
+  }
+
+  const showForm = isCreating || selected;
+
+  return (
+    <div className="min-h-screen bg-slate-50 px-6 py-8">
+      <div className="mx-auto max-w-5xl">
+        <div className="mb-6 flex flex-wrap gap-3">
+          <button
+            onClick={onBack}
+            className="rounded-xl bg-green-800 px-4 py-2 text-white"
+          >
+            Back to Site
+          </button>
+          <button
+            onClick={onLogout}
+            className="rounded-xl bg-slate-700 px-4 py-2 text-white"
+          >
+            Logout
+          </button>
+        </div>
+
+        <h1 className="text-4xl font-bold text-green-950">Member Admin</h1>
+        <p className="mt-2 text-slate-600">
+          Edit member profiles, upload pictures, add members, or remove members.
+        </p>
+
+        <div className="mt-8 grid gap-8 md:grid-cols-[280px_1fr]">
+          <div className="rounded-2xl bg-white p-4 shadow">
+            <button
+              onClick={addMember}
+              disabled={isCreating}
+              className="mb-4 w-full rounded-xl bg-lime-600 px-4 py-2 font-semibold text-white hover:bg-lime-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isCreating ? "Adding New Member" : "Add Member"}
+            </button>
+
+            <label className="mb-2 block font-semibold">Select Member</label>
+            <select
+              value={selectedId}
+              disabled={isCreating}
+              onChange={(e) => {
+                setIsCreating(false);
+                setSelectedId(e.target.value);
+              }}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 disabled:bg-slate-100"
+            >
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+
+            {isCreating && (
+              <div className="mt-6 rounded-xl bg-lime-50 p-4 text-sm text-green-900">
+                Fill in the new member information, then click Save Member.
+                Nothing has been added to the database yet.
+              </div>
+            )}
+
+            {!isCreating && selected && (
+              <>
+                <div className="mt-6 flex justify-center">
+                  <MemberAvatar member={selected} />
+                </div>
+                <button
+                  type="button"
+                  onClick={deleteSelectedMember}
+                  className="mt-6 w-full rounded-xl bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700"
+                >
+                  Remove Member
+                </button>
+              </>
+            )}
+          </div>
+
+          {showForm ? (
+            <form
+              onSubmit={saveMember}
+              className="rounded-2xl bg-white p-6 shadow"
+            >
+              {isCreating && (
+                <div className="mb-5 flex items-center justify-between rounded-xl border border-lime-200 bg-lime-50 p-4">
+                  <div>
+                    <p className="font-semibold text-green-950">New Member</p>
+                    <p className="text-sm text-green-800">
+                      The record will be created when you click Save Member.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={cancelNewMember}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {[
+                  ["name", "Name"],
+                  ["title", "Title"],
+                  ["parish", "Parish"],
+                  ["specialty", "Specialty"],
+                  ["organization", "Organization"],
+                  ["email", "Email"],
+                  ["phone", "Phone"],
+                  ["certification", "Certification"],
+                  ["cert_id", "Certification ID"],
+                  ["certified_date", "Certified Date"],
+                  ["cem_since", "CEM Since"],
+                  ["display_order", "Display Order"],
+                ].map(([field, label]) => (
+                  <div key={field}>
+                    <label className="mb-1 block text-sm font-semibold text-slate-600">
+                      {label}
+                    </label>
+                    <input
+                      type={
+                        ["certified_date", "cem_since"].includes(field)
+                          ? "date"
+                          : field === "email"
+                          ? "email"
+                          : "text"
+                      }
+                      value={form[field] || ""}
+                      onChange={(e) =>
+                        setForm({ ...form, [field]: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4">
+                <label className="mb-1 block text-sm font-semibold text-slate-600">
+                  Bio
+                </label>
+                <textarea
+                  rows="5"
+                  value={form.bio || ""}
+                  onChange={(e) =>
+                    setForm({ ...form, bio: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                />
+              </div>
+
+              <div className="mt-4">
+                <label className="mb-1 block text-sm font-semibold text-slate-600">
+                  Profile Picture
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) =>
+                    setPhoto(e.target.files?.[0] || null)
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                />
+              </div>
+
+              <div className="mt-6 flex flex-wrap gap-3">
+                <button className="rounded-xl bg-green-800 px-6 py-3 font-semibold text-white hover:bg-green-900">
+                  {isCreating ? "Save New Member" : "Save Member"}
+                </button>
+
+                {isCreating && (
+                  <button
+                    type="button"
+                    onClick={cancelNewMember}
+                    className="rounded-xl border border-slate-300 bg-white px-6 py-3 font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+
+              {status && (
+                <p
+                  className={`mt-3 text-sm font-semibold ${
+                    status.toLowerCase().includes("error") ||
+                    status.toLowerCase().includes("invalid")
+                      ? "text-red-700"
+                      : "text-green-800"
+                  }`}
+                >
+                  {status}
+                </p>
+              )}
+            </form>
+          ) : (
+            <div className="rounded-2xl bg-white p-6 shadow">
+              <p>No members found. Click Add Member to create one.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function App() {

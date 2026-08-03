@@ -32,8 +32,15 @@ insert into public.members (name,title,parish,specialty,organization,email,phone
 select 'Energy Manager ' || i, 'Certified Energy Manager',
 (array['Kingston','St. Andrew','St. Catherine','Clarendon','Manchester','St. James','St. Ann','St. Mary','Portland','St. Thomas','St. Elizabeth','Westmoreland','Hanover','Trelawny'])[((i - 1) % 14) + 1],
 (array['Renewable Energy','Energy Auditing','Solar Systems','Industrial Efficiency','HVAC Optimization','Sustainability'])[((i - 1) % 6) + 1],
-'JSEE Member Organization ' || i, 'member' || i || '@example.com', '+1 (876) 000-0000', 'CEM',
-'Experienced energy professional supporting energy efficiency, sustainability, and renewable energy initiatives across Jamaica.', i
+'JSEE Member Organization ' || i,
+'member' || i || '@example.com',
+'+1 (876) 000-0000',
+'CEM',
+'',
+null,
+null,
+'Experienced energy professional supporting energy efficiency, sustainability, and renewable energy initiatives across Jamaica.',
+i
 from generate_series(1, 200) as i
 where not exists (select 1 from public.members);
 
